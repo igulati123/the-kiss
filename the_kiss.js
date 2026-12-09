@@ -43,22 +43,6 @@ async function picture(path) {
   await img.decode();
   return img;
 }
-async function loadLayer(name, index) {
-  const [pictureData, onset] = await Promise.all([
-    picture("assets/layer-" + (index + 1) + ".webp"),
-    picture("assets/onset-" + (index + 1) + ".png")
-  ]);
-  const sample = surface(fieldWidth, fieldHeight);
-  sample.drawImage(onset, 0, 0);
-  const pixels = sample.getImageData(0, 0, fieldWidth, fieldHeight).data;
-  const times = new Float32Array(fieldWidth * fieldHeight);
-  for (let i = 0; i < times.length; i++) {
-    const x = i % fieldWidth, y = Math.floor(i / fieldWidth);
-    const scatter = Math.sin(x * 91.7 + y * 17.1) * 43758.54;
-    times[i] = 0.77 * pixels[4*i]/255 + 0.11 * y/fieldHeight + 0.06 * (scatter - Math.floor(scatter));
-  }
-  return {name, image:pictureData, times};
-}
 function reveal(layer, fraction) {
   for (let i = 0; i < layer.times.length; i++) {
     const edge = Math.max(0, Math.min(1, (fraction - layer.times[i]) / 0.06));
@@ -147,6 +131,6 @@ document.querySelector("main").onkeydown=e=>{
   if(e.key.toLowerCase()==="r") restart();
 };
 for(const name of stageNames) progressBars.append(document.createElement("em"));
-Promise.all(stageNames.map(loadLayer)).then(loaded=>{
+composePainting().then(loaded=>{
   layers.push(...loaded);ready=true;statusText.hidden=true;render(0);syncAudio();requestAnimationFrame(tick);
 }).catch(()=>{statusText.textContent="Artwork could not load. Serve the complete project folder and reload.";});
