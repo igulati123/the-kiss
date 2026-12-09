@@ -21,7 +21,7 @@ const progressBars = document.querySelector("i");
 const timeLabel = document.querySelector("time");
 const counts = document.querySelector("#counts");
 const code = document.querySelector("pre");
-const fieldWidth = 144, fieldHeight = 150;
+const fieldWidth = 288, fieldHeight = 299;
 const layers = [];
 let elapsed = 0, previousTime = 0, playing = true, audible = false, ready = false;
 let previousListing = "";
@@ -42,6 +42,22 @@ async function picture(path) {
   img.src = path;
   await img.decode();
   return img;
+}
+async function loadLayer(name, index) {
+  const [pictureData, onset] = await Promise.all([
+    picture("assets/layer-" + (index + 1) + ".webp"),
+    picture("assets/onset-" + (index + 1) + ".png")
+  ]);
+  const sample = surface(fieldWidth, fieldHeight);
+  sample.drawImage(onset, 0, 0, fieldWidth, fieldHeight);
+  const pixels = sample.getImageData(0, 0, fieldWidth, fieldHeight).data;
+  const times = new Float32Array(fieldWidth * fieldHeight);
+  for (let i = 0; i < times.length; i++) {
+    const x = i % fieldWidth, y = Math.floor(i / fieldWidth);
+    const scatter = Math.sin(x * 91.7 + y * 17.1) * 43758.54;
+    times[i] = 0.67 * pixels[4*i]/255 + 0.18 * y/fieldHeight + 0.07 * x/fieldWidth + 0.035 * (scatter - Math.floor(scatter));
+  }
+  return {name, image:pictureData, times};
 }
 function reveal(layer, fraction) {
   for (let i = 0; i < layer.times.length; i++) {
@@ -86,6 +102,7 @@ function render(t) {
     else reveal(layers[index],p);
     updateListing(index,p);
   } else {code.textContent=""; previousListing="";}
+  shimmer(t,index,p);
   document.querySelector("#command").textContent="node the_kiss.js".slice(0,Math.floor(t*24));
   timeLabel.textContent="t "+t.toFixed(2).padStart(5,"0")+"s";
   const counter = (start,end,max) => String(Math.round(max*Math.min(1,Math.max(0,(t-start)/(end-start))))).padStart(2,"0");
@@ -131,6 +148,9 @@ document.querySelector("main").onkeydown=e=>{
   if(e.key.toLowerCase()==="r") restart();
 };
 for(const name of stageNames) progressBars.append(document.createElement("em"));
-composePainting().then(loaded=>{
-  layers.push(...loaded);ready=true;statusText.hidden=true;render(0);syncAudio();requestAnimationFrame(tick);
+Promise.all([Promise.all(stageNames.map(loadLayer)),picture("assets/painting.jpg")]).then(([loaded,reference])=>{
+  const sample=surface(553,553);
+  sample.drawImage(reference,0,0,553,553);
+  const portrait=sample.getImageData(0,0,553,553).data;
+  layers.push(...loaded.map((layer,index)=>addPixelDetail(layer,index,portrait)));ready=true;statusText.hidden=true;render(0);syncAudio();requestAnimationFrame(tick);
 }).catch(()=>{statusText.textContent="Artwork could not load. Serve the complete project folder and reload.";});
